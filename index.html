@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Invoice Search</title>
+
+<!-- PWA / iOS home screen setup -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Invoice Search">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+
+<style>
+  :root{
+    --blue-600:#2563eb; --blue-700:#1d4ed8; --blue-800:#1e40af; --blue-100:#dbeafe;
+    --green-100:#dcfce7; --green-800:#166534;
+    --purple-100:#f3e8ff; --purple-800:#6b21a8;
+    --gray-100:#f3f4f6; --gray-200:#e5e7eb; --gray-300:#d1d5db; --gray-600:#4b5563; --gray-700:#374151; --gray-800:#1f2937; --gray-900:#111827;
+    --orange-100:#ffedd5; --orange-800:#9a3412;
+    --red-100:#fee2e2; --red-700:#b91c1c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--gray-100); min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--gray-900);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:480px; margin:0 auto; padding:2rem 1rem;}
+  h1{font-size:1.5rem; font-weight:700; text-align:center; margin:0 0 1rem; color:var(--blue-700);}
+  .card{background:#fff; border-radius:0.75rem; box-shadow:0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08); padding:1rem; margin-bottom:0.75rem;}
+  label.field{display:block; margin-bottom:1rem;}
+  .field-label{display:block; font-size:0.875rem; font-weight:500; color:var(--gray-700); margin-bottom:0.5rem;}
+  input[type=file]{
+    display:block; width:100%; font-size:0.875rem; border-radius:0.5rem;
+    border:1px solid var(--gray-300); padding:0.5rem; background:#fff;
+  }
+  .status-line{font-size:0.8rem; color:var(--gray-600); margin-top:0.5rem; line-height:1.4;}
+  .status-line button{
+    margin-left:0.5rem; background:none; border:none; color:var(--red-700);
+    font-size:0.8rem; text-decoration:underline; cursor:pointer; padding:0;
+  }
+  .search-row{display:flex; align-items:center; gap:0.5rem; margin-bottom:0.75rem;}
+  select, input[type=search]{
+    border-radius:0.5rem; border:1px solid var(--gray-300); padding:0.5rem;
+    font-size:0.875rem; background:#fff;
+  }
+  select{width:38%; flex-shrink:0;}
+  input[type=search]{width:100%; flex:1;}
+  select:focus, input[type=search]:focus{outline:none; border-color:var(--blue-600); box-shadow:0 0 0 2px rgba(37,99,235,0.2);}
+  button.primary{
+    width:100%; background:var(--blue-600); color:#fff; font-weight:600;
+    padding:0.6rem; border:none; border-radius:0.5rem; font-size:0.95rem; cursor:pointer;
+  }
+  button.primary:active{background:var(--blue-700);}
+  .results-meta{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:0.85rem; color:var(--gray-600); margin:0.25rem 0 0.5rem; padding:0 0.1rem;
+  }
+  .carousel-wrap{position:relative;}
+  .carousel{
+    display:flex; overflow-x:auto; scroll-snap-type:x mandatory;
+    -webkit-overflow-scrolling:touch; scrollbar-width:none; border-radius:0.75rem;
+  }
+  .carousel::-webkit-scrollbar{display:none;}
+  .slide{flex:0 0 100%; scroll-snap-align:center; padding:0 0.15rem;}
+  .nav-btn{
+    position:absolute; top:50%; transform:translateY(-50%);
+    background:rgba(255,255,255,0.9); border:1px solid var(--gray-300);
+    width:2.25rem; height:2.25rem; border-radius:9999px; font-size:1.25rem;
+    color:var(--blue-700); cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.15);
+    display:flex; align-items:center; justify-content:center; z-index:2;
+  }
+  .nav-btn.prev{left:-0.6rem;}
+  .nav-btn.next{right:-0.6rem;}
+  .nav-btn:disabled{opacity:0.3; cursor:default;}
+  .item-desc{font-weight:700; font-size:1.1rem; color:var(--blue-800); margin-bottom:0.35rem;}
+  .item-sub{font-size:0.85rem; color:var(--gray-600); margin-bottom:0.15rem;}
+  .item-sub b{color:var(--gray-900); font-weight:600;}
+  .badges{display:flex; flex-wrap:wrap; gap:0.4rem; margin-top:0.6rem;}
+  .badge{font-size:0.8rem; padding:0.25rem 0.55rem; border-radius:0.4rem; font-weight:500;}
+  .badge.blue{background:var(--blue-100); color:var(--blue-800);}
+  .badge.green{background:var(--green-100); color:var(--green-800);}
+  .badge.purple{background:var(--purple-100); color:var(--purple-800);}
+  .badge.gray{background:var(--gray-100); color:var(--gray-800); border:1px solid var(--gray-200);}
+  .badge.orange{background:var(--orange-100); color:var(--orange-800);}
+  .empty, .no-results{text-align:center; color:var(--gray-600); font-size:0.9rem; padding:1rem;}
+  .no-results{color:var(--red-700); font-weight:600;}
+  .dots{display:flex; justify-content:center; gap:0.3rem; margin-top:0.6rem; flex-wrap:wrap;}
+  .dot{width:6px; height:6px; border-radius:50%; background:var(--gray-300);}
+  .dot.active{background:var(--blue-600);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Invoice Search</h1>
+
+  <div class="card">
+    <label class="field">
+      <span class="field-label">Upload Invoice Lines CSV</span>
+      <input type="file" id="datafile" accept=".csv,.txt">
+    </label>
+    <div class="status-line" id="statusLine">No data loaded yet. Upload a CSV to begin.</div>
+  </div>
+
+  <div class="card">
+    <div class="search-row">
+      <select id="searchtype">
+        <option value="all">All Fields</option>
+        <option value="itemcode">Item Code</option>
+        <option value="description">Description</option>
+        <option value="upc">UPC</option>
+      </select>
+      <input type="search" id="search" placeholder="Type to search" autocapitalize="off" autocorrect="off">
+    </div>
+    <button class="primary" id="searchBtn">🔍 Search</button>
+  </div>
+
+  <div id="resultsMetaWrap"></div>
+  <div id="results"></div>
+</div>
+
+<script>
+(function(){
+  var DB_NAME = 'invoiceSearchDB';
+  var STORE_NAME = 'store';
+  var DATA_KEY = 'invoiceData';
+
+  function openDB(){
+    return new Promise(function(resolve, reject){
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function(e){
+        var db = e.target.result;
+        if(!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+      };
+      req.onsuccess = function(e){ resolve(e.target.result); };
+      req.onerror = function(e){ reject(e.target.error); };
+    });
+  }
+  function idbSet(key, value){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(value, key);
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(e){ reject(e.target.error); };
+      });
+    });
+  }
+  function idbGet(key){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE_NAME, 'readonly');
+        var req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(e){ reject(e.target.error); };
+      });
+    });
+  }
+  function idbDelete(key){
+    return openDB().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(key);
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(e){ reject(e.target.error); };
+      });
+    });
+  }
+
+  var data = [];
+  var currentMatches = [];
+  var currentIndex = 0;
+
+  var fileInput = document.getElementById('datafile');
+  var statusLine = document.getElementById('statusLine');
+  var searchType = document.getElementById('searchtype');
+  var searchInput = document.getElementById('search');
+  var searchBtn = document.getElementById('searchBtn');
+  var resultsDiv = document.getElementById('results');
+  var resultsMetaWrap = document.getElementById('resultsMetaWrap');
+
+  function escapeHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function parseCSV(text){
+    var rows = [];
+    var i = 0, len = text.length;
+    var field = '', row = [], inQuotes = false;
+    while (i < len) {
+      var c = text[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i+1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        } else { field += c; i++; continue; }
+      } else {
+        if (c === '"') { inQuotes = true; i++; continue; }
+        if (c === ',') { row.push(field); field = ''; i++; continue; }
+        if (c === '\r') { i++; continue; }
+        if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; i++; continue; }
+        field += c; i++; continue;
+      }
+    }
+    if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function parseDate(str){
+    if (!str) return { ts: 0, display: '' };
+    var m = String(str).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (!m) return { ts: 0, display: str };
+    var month = parseInt(m[1], 10), day = parseInt(m[2], 10), year = parseInt(m[3], 10);
+    var d = new Date(year, month - 1, day);
+    return { ts: d.getTime(), display: month + '/' + day + '/' + year };
+  }
+
+  function numFmt(v){
+    if (isNaN(v)) return '';
+    return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  }
+  function moneyFmt(v){
+    if (isNaN(v)) return '';
+    return '$' + v.toFixed(2);
+  }
+  function normalizeDigits(s){
+    return String(s == null ? '' : s).replace(/[^0-9]/g, '');
+  }
+
+  function buildRecords(rows){
+    var out = [];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      if (!row || row.length < 19) continue;
+      if (row.length === 1 && row[0].trim() === '') continue;
+      var dateInfo = parseDate(row[3]);
+      var qty = parseFloat(row[4]);
+      var pack = parseFloat(row[5]);
+      var netUnitCost = parseFloat(row[17]);
+      var retail20 = parseFloat(row[18]);
+      out.push({
+        key: row[0],
+        invoiceNumber: row[1],
+        customerCode: row[2],
+        dateDisplay: dateInfo.display,
+        dateTs: dateInfo.ts,
+        qty: isNaN(qty) ? 0 : qty,
+        pack: isNaN(pack) ? 0 : pack,
+        size: (row[6] || '').trim(),
+        description: (row[7] || '').trim(),
+        upc: (row[11] || '').trim(),
+        itemCode: (row[12] || '').trim(),
+        netUnitCost: isNaN(netUnitCost) ? 0 : netUnitCost,
+        retail20: isNaN(retail20) ? 0 : retail20
+      });
+    }
+    return out;
+  }
+
+  function updateStatus(meta){
+    if (!meta) {
+      statusLine.innerHTML = 'No data loaded yet. Upload a CSV to begin.';
+      return;
+    }
+    var uploaded = new Date(meta.uploadedAt);
+    statusLine.innerHTML =
+      meta.count.toLocaleString() + ' records loaded from <b>' + escapeHtml(meta.filename) + '</b>' +
+      ' (uploaded ' + uploaded.toLocaleString() + ')' +
+      '<button id="clearDataBtn">Clear data</button>';
+    document.getElementById('clearDataBtn').addEventListener('click', clearData);
+  }
+
+  function clearData(){
+    if (!confirm('Remove the stored invoice data from this device?')) return;
+    idbDelete(DATA_KEY).then(function(){
+      data = [];
+      updateStatus(null);
+      resultsDiv.innerHTML = '';
+      resultsMetaWrap.innerHTML = '';
+      searchInput.value = '';
+    });
+  }
+
+  fileInput.addEventListener('change', function(e){
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(evt){
+      var rows = parseCSV(evt.target.result);
+      var records = buildRecords(rows);
+      if (records.length === 0) {
+        alert('No valid rows were found in that file. Existing data (if any) was left untouched.');
+        return;
+      }
+      data = records;
+      var meta = { filename: file.name, uploadedAt: new Date().toISOString(), count: records.length };
+      idbSet(DATA_KEY, { rows: records, meta: meta }).then(function(){
+        updateStatus(meta);
+      });
+      resultsDiv.innerHTML = '';
+      resultsMetaWrap.innerHTML = '';
+      searchInput.value = '';
+    };
+    reader.onerror = function(){
+      alert('Could not read that file.');
+    };
+    reader.readAsText(file);
+  });
+
+  function runSearch(){
+    var type = searchType.value;
+    var raw = searchInput.value.trim();
+    if (!raw) {
+      resultsDiv.innerHTML = '';
+      resultsMetaWrap.innerHTML = '';
+      return;
+    }
+    if (data.length === 0) {
+      resultsMetaWrap.innerHTML = '';
+      resultsDiv.innerHTML = '<div class="card no-results">No data loaded. Upload a CSV first.</div>';
+      return;
+    }
+    var lower = raw.toLowerCase();
+    var digits = normalizeDigits(raw);
+    var matches = data.filter(function(row){
+      if (type === 'itemcode') return row.itemCode.toLowerCase().indexOf(lower) !== -1;
+      if (type === 'description') return row.description.toLowerCase().indexOf(lower) !== -1;
+      if (type === 'upc') return digits.length > 0 && normalizeDigits(row.upc).indexOf(digits) !== -1;
+      return row.itemCode.toLowerCase().indexOf(lower) !== -1 ||
+             row.description.toLowerCase().indexOf(lower) !== -1 ||
+             (digits.length > 0 && normalizeDigits(row.upc).indexOf(digits) !== -1);
+    });
+    matches.sort(function(a, b){ return b.dateTs - a.dateTs; });
+    showResults(matches);
+  }
+
+  function cardHtml(row){
+    return (
+      '<div class="card">' +
+        '<div class="item-desc">' + escapeHtml(row.description) + '</div>' +
+        '<div class="item-sub">Invoice Date: <b>' + escapeHtml(row.dateDisplay) + '</b></div>' +
+        '<div class="item-sub">Item Code: <b>' + escapeHtml(row.itemCode) + '</b></div>' +
+        '<div class="badges">' +
+          '<span class="badge blue">Qty: ' + numFmt(row.qty) + '</span>' +
+          '<span class="badge green">Pack: ' + numFmt(row.pack) + '</span>' +
+          '<span class="badge purple">Size: ' + escapeHtml(row.size) + '</span>' +
+          '<span class="badge gray">Net Unit Cost: ' + moneyFmt(row.netUnitCost) + '</span>' +
+          '<span class="badge orange">Retail @ 20%: ' + moneyFmt(row.retail20) + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function showResults(matches){
+    currentMatches = matches;
+    currentIndex = 0;
+    if (matches.length === 0) {
+      resultsMetaWrap.innerHTML = '';
+      resultsDiv.innerHTML = '<div class="card no-results">No results found.</div>';
+      return;
+    }
+    if (matches.length === 1) {
+      resultsMetaWrap.innerHTML = '<div class="results-meta"><span>1 result</span><span></span></div>';
+      resultsDiv.innerHTML = cardHtml(matches[0]);
+      return;
+    }
+
+    var slidesHtml = matches.map(function(row){
+      return '<div class="slide">' + cardHtml(row) + '</div>';
+    }).join('');
+
+    resultsMetaWrap.innerHTML =
+      '<div class="results-meta">' +
+        '<span id="resultCounter">Result 1 of ' + matches.length + '</span>' +
+        '<span>Swipe or use arrows &#8596;</span>' +
+      '</div>';
+
+    resultsDiv.innerHTML =
+      '<div class="carousel-wrap">' +
+        '<button class="nav-btn prev" id="prevBtn" aria-label="Previous">&#8249;</button>' +
+        '<div class="carousel" id="carousel">' + slidesHtml + '</div>' +
+        '<button class="nav-btn next" id="nextBtn" aria-label="Next">&#8250;</button>' +
+      '</div>' +
+      (matches.length <= 30 ? buildDots(matches.length) : '');
+
+    var carousel = document.getElementById('carousel');
+    var prevBtn = document.getElementById('prevBtn');
+    var nextBtn = document.getElementById('nextBtn');
+    var counter = document.getElementById('resultCounter');
+
+    function updateNav(){
+      var width = carousel.clientWidth;
+      var idx = width ? Math.round(carousel.scrollLeft / width) : 0;
+      if (idx === currentIndex) return;
+      currentIndex = idx;
+      counter.textContent = 'Result ' + (idx + 1) + ' of ' + matches.length;
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === matches.length - 1;
+      var dots = document.querySelectorAll('#dots .dot');
+      if (dots.length) {
+        dots.forEach(function(d, i){ d.classList.toggle('active', i === idx); });
+      }
+    }
+
+    var scrollTimer;
+    carousel.addEventListener('scroll', function(){
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(updateNav, 60);
+    });
+
+    prevBtn.addEventListener('click', function(){
+      carousel.scrollTo({ left: Math.max(0, currentIndex - 1) * carousel.clientWidth, behavior: 'smooth' });
+    });
+    nextBtn.addEventListener('click', function(){
+      carousel.scrollTo({ left: Math.min(matches.length - 1, currentIndex + 1) * carousel.clientWidth, behavior: 'smooth' });
+    });
+
+    prevBtn.disabled = true;
+    nextBtn.disabled = matches.length <= 1;
+  }
+
+  function buildDots(count){
+    var dots = '';
+    for (var i = 0; i < count; i++) {
+      dots += '<span class="dot' + (i === 0 ? ' active' : '') + '"></span>';
+    }
+    return '<div class="dots" id="dots">' + dots + '</div>';
+  }
+
+  searchBtn.addEventListener('click', runSearch);
+  searchInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') runSearch();
+  });
+  var debounceTimer;
+  searchInput.addEventListener('input', function(){
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(runSearch, 300);
+  });
+  searchType.addEventListener('change', runSearch);
+
+  idbGet(DATA_KEY).then(function(stored){
+    if (stored && stored.rows && stored.rows.length) {
+      data = stored.rows;
+      updateStatus(stored.meta);
+    }
+  }).catch(function(){ /* IndexedDB unavailable; user can still upload each session */ });
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('./sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
